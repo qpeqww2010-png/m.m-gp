@@ -64,8 +64,12 @@ button { font-family: var(--font); }
 .ver { color: var(--dim); font-size: 13px; margin-left: 6px; }
 .notice { position: absolute; left: 50%; bottom: 16vh; transform: translateX(-50%); background: rgba(130, 20, 30, 0.92); padding: 12px 22px; border-radius: 12px; font-weight: 800; max-width: 90vw; text-align: center; }
 /* ---------- シングル設定 */
-.setup { flex: 1; display: grid; grid-template-columns: 1fr minmax(280px, 380px); gap: 14px; min-height: 0; }
-.clist { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; align-content: start; padding: 4px; }
+.setup { flex: 1; display: grid; grid-template-columns: 1fr minmax(280px, 380px); grid-template-rows: minmax(0, 1fr) auto; gap: 14px; min-height: 0; }
+.setup > .clist { grid-column: 1; grid-row: 1 / span 2; }
+.setup > .side { grid-column: 2; grid-row: 1; min-height: 0; }
+.setup > .startbar { grid-column: 2; grid-row: 2; }
+.startbar .btn { margin: 0; }
+.clist { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 10px; align-content: start; padding: 4px; min-width: 0; }
 .ccard { display: flex; gap: 12px; align-items: stretch; text-align: left; padding: 10px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; font-family: var(--font); }
 .ccard canvas { border-radius: 10px; flex: none; border: 1px solid rgba(255, 255, 255, 0.3); }
 .ccard.sel { border-color: var(--acc); box-shadow: 0 0 0 2px rgba(255, 210, 60, 0.35), 0 6px 24px rgba(255, 180, 40, 0.18); }
@@ -174,9 +178,16 @@ input.code { text-transform: uppercase; letter-spacing: 0.3em; text-align: cente
   .logo { left: 50%; transform: translateX(-50%); animation: none; top: 8vh; }
   .logo .l1, .logo .l2 { font-size: clamp(40px, 14vw, 80px); }
   .title-screen .menu { left: 6vw; right: 6vw; width: auto; bottom: 10vh; }
-  .setup, .garage-wrap, .lobby { grid-template-columns: 1fr; overflow-y: auto; }
+  .garage-wrap, .lobby { grid-template-columns: 1fr; overflow-y: auto; }
   .garage-wrap { grid-template-rows: 42vh auto; }
   .clist { grid-template-columns: 1fr; overflow: visible; }
+  /* シングル設定: 縦長では全体をスクロール、スタートボタンは下に固定 */
+  .setup { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+  .setup > * { flex: none; }
+  .setup > .side { overflow: visible; }
+  .setup > .startbar { position: sticky; bottom: 0; z-index: 3; padding: 14px 0 2px; margin-top: 2px; background: linear-gradient(180deg, rgba(6, 8, 20, 0), rgba(6, 8, 20, 0.92) 38%); }
+  .ccard canvas { width: 108px !important; height: 72px !important; }
+  .cdesc { font-size: 12px; }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .logo { top: 50%; transform: translateY(-62%); animation: none; }
@@ -185,6 +196,14 @@ input.code { text-transform: uppercase; letter-spacing: 0.3em; text-align: cente
   .title-screen .menu .btn { padding: 8px 14px; font-size: 15px; margin: 6px 0; }
   .title-screen .shade { background: linear-gradient(90deg, rgba(5, 6, 16, 0.72), rgba(5, 6, 16, 0.2) 50%, rgba(5, 6, 16, 0.72)); }
   .title-screen .foot { bottom: max(6px, var(--sa-b)); }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .setup { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); }
+}
+@media (max-width: 640px) and (min-aspect-ratio: 1/1) {
+  .setup { grid-template-columns: minmax(0, 1fr) 250px; gap: 10px; }
+  .ccard { gap: 8px; padding: 8px; } .ccard canvas { width: 84px !important; height: 56px !important; }
+  .cname { font-size: 16px; }
 }
 @media (max-height: 500px) {
   .btn { padding: 8px 14px; margin: 5px 0; font-size: 16px; }
@@ -208,7 +227,7 @@ input.code { text-transform: uppercase; letter-spacing: 0.3em; text-align: cente
 <script>
 "use strict";
 // ===================================================================== 共通
-const VERSION = "2.0.0";
+const VERSION = "2.0.1";
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -4499,8 +4518,9 @@ class SetupScene {
     const body = h("div", { class: "setup" },
       h("div", { class: "clist" }, cards),
       h("div", { class: "side panel" }, laps, diff, cpu, cam,
-        btn(T("レース開始!", "START RACE!"), start, "go primary"),
-        h("div", { class: "row2" }, btn(T("ガレージ", "GARAGE"), () => App.change(new GarageScene(() => new SetupScene()))), btn(T("設定", "OPTIONS"), () => App.change(new OptionsScene(() => new SetupScene()))))));
+        h("div", { class: "row2" }, btn(T("ガレージ", "GARAGE"), () => App.change(new GarageScene(() => new SetupScene()))), btn(T("設定", "OPTIONS"), () => App.change(new OptionsScene(() => new SetupScene()))))),
+      // スタートボタンは常に画面内に固定 (スマホで隠れないように)
+      h("div", { class: "startbar" }, btn(T("レース開始!", "START RACE!"), start, "go primary")));
     UI.set(screenFrame(T("シングルレース", "SINGLE RACE"), body, { back: () => App.change(new TitleScene()) }));
   }
   update(dt) { App.updateDemo(dt); }
